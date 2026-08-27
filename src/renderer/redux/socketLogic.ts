@@ -35,9 +35,11 @@ export const socketConnect = (
 
   connection = io(url, {
     reconnection: true,
-    reconnectionDelay: 500,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
     autoConnect: false,
-    reconnectionAttempts: 5,
+    reconnectionAttempts: 20,
+    timeout: 10000,
   });
 
   connection.io.on("reconnect_attempt", () => {
@@ -52,6 +54,9 @@ export const socketConnect = (
   connection.io.on("reconnect_failed", () => {
     console.log("reconnect failed");
 
+    payload.onError?.(
+      "Could not reach the server. If it was sleeping, wait a few seconds and try again."
+    );
     dispatch(reset());
     dispatch(disconnect());
   });
@@ -137,7 +142,6 @@ export const socketConnect = (
 
   connection.on("connect_error", (error) => {
     console.error(error);
-    payload.onError?.("Conncetion error.");
   });
 
   connection.on("sessionId", (sessionId: string) => {
