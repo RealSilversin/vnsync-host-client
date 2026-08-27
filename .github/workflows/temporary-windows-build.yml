@@ -1,0 +1,62 @@
+name: Temporary Northflank Windows Build
+
+on:
+  push:
+    branches:
+      - codex/northflank-windows-build-20260827
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out build branch
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 16
+        uses: actions/setup-node@v4
+        with:
+          node-version: 16.20.2
+
+      - name: Use Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install compatible dependencies
+        shell: powershell
+        run: |
+          $env:npm_config_msvs_version = "2022"
+          $env:npm_config_python = (Get-Command python).Source
+          npm pkg set "devDependencies.node-gyp=10.3.1"
+          npm pkg set "overrides.electron-rebuild.node-gyp=10.3.1"
+          npm install --legacy-peer-deps
+          npm ls node-gyp
+
+      - name: Verify configured server
+        shell: powershell
+        run: |
+          Select-String -Path .\src\renderer\serverConfig.ts -Pattern "https://web--vnsync-server--lfrnfytlhtph.code.run" -Quiet |
+            ForEach-Object { if (-not $_) { throw "Northflank server URL is missing" } }
+
+      - name: Build Windows installer
+        shell: powershell
+        run: |
+          $env:npm_config_msvs_version = "2022"
+          $env:npm_config_python = (Get-Command python).Source
+          npm run make
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: VNSync-Host-Northflank-Windows
+          if-no-files-found: error
+          path: |
+            out/make/**/*.exe
+            out/make/**/*.nupkg
+            out/make/**/RELEASES
